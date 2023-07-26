@@ -82,6 +82,9 @@ Just send your questions to <mailto:support@doofinder.com> and we will try to an
 
 == Changelog ==
 
+= 2.0.1 =
+Fix a bug in settings migration
+
 = 2.0.0 =
 Merged Doofinder and Doofinder for Woocommerce into a single plugin
 
