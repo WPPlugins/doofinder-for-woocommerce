@@ -1,7 +1,15 @@
 <?php
+/**
+ * DooFinder Multilanguage methods.
+ *
+ * @package Doofinder\WP\Multilanguage
+ */
 
 namespace Doofinder\WP\Multilanguage;
 
+/**
+ * Handles the Multilanguage in the site.
+ */
 class Multilanguage {
 
 	/**
@@ -13,7 +21,9 @@ class Multilanguage {
 	private static $instance;
 
 	/**
-	 * Flag if site is multilang or not
+	 * Flag if site is multilang or not.
+	 *
+	 * @var bool
 	 */
 	public static $is_multilang = false;
 
@@ -27,13 +37,14 @@ class Multilanguage {
 	public static function instance() {
 		if ( ! self::$instance ) {
 			if ( class_exists( 'SitePress' ) ) {
-				self::$instance = new WPML();
+				self::$instance     = new WPML();
 				self::$is_multilang = true;
 
 				return self::$instance;
 			}
 
-			// TODO Test and finish Polylang support implementation
+			// TODO Test and finish Polylang support implementation.
+			// phpcs:disable
 			/*
 			if ( defined( 'POLYLANG_BASENAME' ) ) {
 				self::$instance = new Polylang();
@@ -42,13 +53,14 @@ class Multilanguage {
 				return self::$instance;
 			}
 			*/
+			// phpcs:enable
 		}
 
 		// Still no instance?
 		// That means we have no Multilanguage plugins installed.
 		if ( ! self::$instance ) {
 			self::$is_multilang = false;
-			self::$instance = new No_Language_Plugin();
+			self::$instance     = new No_Language_Plugin();
 		}
 
 		return self::$instance;

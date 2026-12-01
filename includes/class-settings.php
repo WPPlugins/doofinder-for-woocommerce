@@ -1,8 +1,12 @@
 <?php
+/**
+ * DooFinder Settings methods.
+ *
+ * @package Doofinder\WP\Settings
+ */
 
 namespace Doofinder\WP;
 
-use Doofinder\WP\Api\Store_Api;
 use Doofinder\WP\Multilanguage\Language_Plugin;
 use Doofinder\WP\Multilanguage\Multilanguage;
 
@@ -11,10 +15,16 @@ use Doofinder\WP\Settings\Register_Settings;
 use Doofinder\WP\Settings\Renderers;
 use Doofinder\WP\Settings\Helpers;
 
-defined('ABSPATH') or die;
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
 
-class Settings
-{
+
+/**
+ * Settings Class.
+ */
+class Settings {
+
 	use Accessors;
 	use Register_Settings;
 	use Renderers;
@@ -32,35 +42,44 @@ class Settings
 	/**
 	 * List of keys that are reserved for custom attributes fields
 	 */
-	public const RESERVED_CUSTOM_ATTRIBUTES_NAMES = [
-		"attributes",
-		"availability",
-		"best_price",
-		"catalog_visibility",
-		"categories",
-		"description",
-		"df_variants_information",
-		"df_group_leader",
-		"dimensions",
-		"group_id",
-		"id",
-		"image_link",
-		"link",
-		"meta_data",
-		"name",
-		"parent_id",
-		"price",
-		"rating_count",
-		"regular_price",
-		"sale_price",
-		"short_description",
-		"sku",
-		"slug",
-		"tags",
-		"title",
-		"type",
-		"variants"
-	];
+	const RESERVED_CUSTOM_ATTRIBUTES_NAMES = array(
+		'attributes',
+		'availability',
+		'best_price',
+		'catalog_visibility',
+		'categories',
+		'description',
+		'df_variants_information',
+		'df_group_leader',
+		'dimensions',
+		'group_id',
+		'id',
+		'image_link',
+		'link',
+		'meta_data',
+		'name',
+		'parent_id',
+		'password_protected',
+		'price',
+		'rating_count',
+		'regular_price',
+		'sale_price',
+		'short_description',
+		'sku',
+		'slug',
+		'tags',
+		'title',
+		'type',
+		'variants',
+		'stock_status',
+	);
+
+	/**
+	 * List of valid regions
+	 *
+	 * @var array
+	 */
+	const VALID_REGIONS = array( 'eu1', 'us1', 'ap1' );
 
 	/**
 	 * Array of tab settings, indexed by the id of the tag (the GET variable
@@ -81,7 +100,7 @@ class Settings
 	 *
 	 * @var Settings
 	 */
-	private static $_instance = null;
+	private static $instance = null;
 
 	/**
 	 * Instance of the class handling multilanguage.
@@ -90,8 +109,25 @@ class Settings
 	 */
 	private $language;
 
+	/**
+	 * DooFinder WooCommerce products custom attributes name in options table.
+	 *
+	 * @var string
+	 */
 	public static $custom_attributes_option = 'doofinder_for_wp_custom_attributes';
 
+	/**
+	 * DooFinder posts custom attributes name in options table.
+	 *
+	 * @var string
+	 */
+	public static $post_custom_attributes_option = 'doofinder_for_wp_post_custom_attributes';
+
+	/**
+	 * DooFinder image size name in options table.
+	 *
+	 * @var string
+	 */
 	public static $image_size_option = 'doofinder_for_wp_image_size';
 
 	/**
@@ -100,147 +136,33 @@ class Settings
 	 * @since 1.0.0
 	 * @return Settings
 	 */
-	public static function instance()
-	{
-		if (is_null(self::$_instance)) {
-			self::$_instance = new self();
+	public static function instance() {
+		if ( is_null( self::$instance ) ) {
+			self::$instance = new self();
 		}
 
-		return self::$_instance;
+		return self::$instance;
 	}
 
 	/**
 	 * Settings constructor.
 	 */
-	private function __construct()
-	{
+	private function __construct() {
 		$this->language = Multilanguage::instance();
 
 		self::$tabs = array(
 			'authentication' => array(
-				'label'     => __('General Settings', 'doofinder_for_wp'),
-				'fields_cb' => 'add_general_settings'
-			)
+				'label'     => __( 'General Settings', 'doofinder-for-woocommerce' ),
+				'fields_cb' => 'add_general_settings',
+			),
 		);
 
-		if (is_plugin_active('woocommerce/woocommerce.php')) {
-			self::$tabs['product_data'] = array(
-				'label'     => __('Product Data', 'doofinder_for_wp'),
-				'fields_cb' => 'add_product_data_settings'
-			);
-		}
+		self::$tabs['data_configuration'] = array(
+			'label'     => __( 'Data Configuration', 'doofinder-for-woocommerce' ),
+			'fields_cb' => 'add_data_settings',
+		);
+
 		$this->add_plugin_settings();
 		$this->add_settings_page();
-		static::initialize();
-	}
-
-	public static function initialize()
-	{
-		$option = static::$custom_attributes_option;
-		add_action("update_option_{$option}", function ($old_value, $value, $option) {
-			//Make an API call to update custom attributes in our admin
-			//do_action("doofinder_update_custom_attributes");
-			try {
-				$store_api = new Store_Api();
-				$store_api->update_custom_attributes($value);
-
-				add_settings_error(
-					'doofinder_for_wp_messages',
-					'doofinder_for_wp_message',
-					__('Custom Attributes updated successfully. <br/> Please, keep in mind that you need to reindex in order for the changes to be reflected in the search layer.', 'doofinder_for_wp'),
-					'success'
-				);
-			} catch (\Throwable $th) {
-				add_settings_error(
-					'doofinder_for_wp_messages',
-					'doofinder_for_wp_message',
-					__(sprintf('An error ocurred while sending the custom attributes to the Doofinder server.<br/>If the problem persists, please contact our <a href="mailto:support@doofinder.com">support team</a>.<br/>Error message: %s', $th->getMessage()), 'doofinder_for_wp'),
-					'error'
-				);
-			}
-		}, 10, 3);
-	}
-	/**
-	 * Returns an array with select options structured by option groups
-	 *
-	 * @return array Array of option groups with options inside
-	 */
-	public static function get_additional_attributes_options()
-	{
-		static $additional_attributes_options;
-		if (!isset($additional_attributes_options)) {
-			$fields = include_once 'settings/attributes.php';
-			$option_groups = [
-				'base_attribute' => [
-					'title' => __('Basic attributes', 'doofinder_for_wp'),
-					'options' => []
-				],
-				'wc_attribute' => [
-					'title' => __('Product attributes', 'doofinder_for_wp'),
-					'options' => []
-				],
-				'metafield' => [
-					'title' => __('Metafields', 'doofinder_for_wp'),
-					'options' => []
-				]
-			];
-
-			foreach ($fields as $key => $attr) {
-				$type = $attr['type'];
-				$option_groups[$type]['options'][$key] = $attr;
-			}
-			$additional_attributes_options = $option_groups;
-		}
-		return $additional_attributes_options;
-	}
-
-	/**
-	 * Make a request to the WooCommerce Products endpoint to get the available 
-	 * field list.
-	 *
-	 * @return array List of Product base attributes
-	 */
-	public static function get_product_rest_attributes()
-	{
-		$transient_name = "df_product_rest_attributes";
-		$rest_attributes = get_transient($transient_name);
-		if ($rest_attributes === false || isset($_GET['force'])) {
-			try {
-				$request = new \WP_REST_Request('GET', '/wc/v3/products');
-				$result = rest_get_server()->dispatch($request);
-				$rest_attributes  = array_keys($result->data[0]);
-				$rest_attributes = static::filter_product_rest_attributes($rest_attributes);
-				set_transient($transient_name, $rest_attributes, 600);
-			} catch (\Throwable $th) {
-				$rest_attributes = [];
-			}
-		}
-
-		return $rest_attributes;
-	}
-
-	/**
-	 * Method that removes unwanted attributes from rest attribute list
-	 *
-	 * @param array $rest_attributes All the attributes returned by WC REST API
-	 * @return array List of valid attributes
-	 */
-	private static function filter_product_rest_attributes($rest_attributes)
-	{
-		/**
-		 * Remove WC unwanted attributes
-		 */
-		$rest_attributes = array_diff($rest_attributes, [
-			'grouped_products',
-			'images',
-			'meta_data',
-			'name',
-			'permalink',
-			'price',
-			'price_html',
-			'status',
-			'variations'
-		]);
-		return array_diff($rest_attributes, static::RESERVED_CUSTOM_ATTRIBUTES_NAMES);
 	}
 }

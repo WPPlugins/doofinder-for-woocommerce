@@ -1,9 +1,19 @@
 <?php
+/**
+ * DooFinder Post methods.
+ *
+ * @package Doofinder\WP\Post
+ */
 
 namespace Doofinder\WP;
 
-defined( 'ABSPATH' ) or die();
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
 
+/**
+ * Doofinder Post Class, which has more DooFinder-related properties.
+ */
 class Post {
 
 	/**
@@ -14,14 +24,14 @@ class Post {
 	 * @var array[]
 	 */
 	public static $options = array(
-		'visibility' => array(
+		'visibility'       => array(
 			'form_name' => 'doofinder-for-wp-indexing-visibility',
 			'meta_name' => '_doofinder_for_wp_indexing_visibility',
 		),
 
 		'yoast_visibility' => array(
-			'meta_name' => '_yoast_wpseo_meta-robots-noindex'
-		)
+			'meta_name' => '_yoast_wpseo_meta-robots-noindex',
+		),
 	);
 
 	/**
@@ -30,7 +40,7 @@ class Post {
 	 *
 	 * @var string[]
 	 */
-	private static $visibilityOptions = array(
+	private static $visibility_options = array(
 		'auto',
 		'index',
 		'noindex',
@@ -79,21 +89,27 @@ class Post {
 	 * post types.
 	 */
 	public static function add_additional_settings() {
-		add_action( 'add_meta_boxes', function () {
-			add_meta_box(
-				'doofinder-for-wp-visibility-settings',
-				__( 'Doofinder - Indexing', 'doofinder_for_wp' ),
-				function () {
-					self::render_html_indexing_visibility();
-				},
-				get_post_types( array( 'public' => true ) ),
-				'side'
-			);
-		} );
+		add_action(
+			'add_meta_boxes',
+			function () {
+				add_meta_box(
+					'doofinder-for-wp-visibility-settings',
+					__( 'Doofinder - Indexing', 'doofinder-for-woocommerce' ),
+					function () {
+						self::render_html_indexing_visibility();
+					},
+					get_post_types( array( 'public' => true ) ),
+					'side'
+				);
+			}
+		);
 
-		add_action( 'save_post', function ( $post_id ) {
-			self::handle_additional_settings_save( $post_id );
-		} );
+		add_action(
+			'save_post',
+			function ( $post_id ) {
+				self::handle_additional_settings_save( $post_id );
+			}
+		);
 	}
 
 	/**
@@ -107,18 +123,18 @@ class Post {
 
 		?>
 
-        <select name="<?php echo $option_name; ?>" class="widefat">
-			<?php foreach ( self::$visibilityOptions as $option ): ?>
-                <option value="<?php echo $option; ?>"
+		<select name="<?php echo esc_attr( $option_name ); ?>" class="widefat">
+			<?php foreach ( self::$visibility_options as $option ) : ?>
+				<option value="<?php echo esc_attr( $option ); ?>"
 
-					<?php if ( $saved_value && $saved_value === $option ): ?>
-                        selected
+					<?php if ( $saved_value && $saved_value === $option ) : ?>
+						selected
 					<?php endif; ?>
-                >
-					<?php echo $option; ?>
-                </option>
+				>
+					<?php echo esc_html( $option ); ?>
+				</option>
 			<?php endforeach; ?>
-        </select>
+		</select>
 
 		<?php
 	}
@@ -129,7 +145,7 @@ class Post {
 	 * If the indexing visibility settings is present in the request
 	 * save it in the meta for later use.
 	 *
-	 * @param int $post_id
+	 * @param int $post_id numeric ID of the WP_Post.
 	 */
 	private static function handle_additional_settings_save( $post_id ) {
 		$option_name = self::$options['visibility']['form_name'];
@@ -142,8 +158,8 @@ class Post {
 
 		// We only allow few specific values, so make sure
 		// someone does not try to save some funny business.
-		$visibility = $_REQUEST[ $option_name ];
-		if ( ! in_array( $visibility, self::$visibilityOptions ) ) {
+		$visibility = sanitize_text_field( wp_unslash( $_REQUEST[ $option_name ] ) );
+		if ( ! in_array( $visibility, self::$visibility_options, true ) ) {
 			return;
 		}
 
@@ -154,11 +170,11 @@ class Post {
 	/**
 	 * Post constructor.
 	 *
-	 * @param \WP_Post|int $post
-	 * @param \stdClass[] $meta
+	 * @param \WP_Post|int $post WordPress Post object or its integer ID.
+	 * @param \stdClass[]  $meta Additional post metadata.
 	 */
 	public function __construct( $post, $meta = null ) {
-		if ( $meta !== null ) {
+		if ( null !== $meta ) {
 			$this->meta = $meta;
 			$this->process_meta();
 		}
@@ -181,7 +197,7 @@ class Post {
 	 * @return bool
 	 */
 	public function is_indexable() {
-		if (  $this->post->post_status === 'trash' ) {
+		if ( 'trash' === $this->post->post_status ) {
 			return false;
 		}
 
@@ -192,11 +208,11 @@ class Post {
 		}
 
 		// Visibility setting from the metabox has the highest priority.
-		if ( $this->visibility === 'index' ) {
+		if ( 'index' === $this->visibility ) {
 			return true;
 		}
 
-		if ( $this->visibility === 'noindex' ) {
+		if ( 'noindex' === $this->visibility ) {
 			return false;
 		}
 
@@ -205,26 +221,23 @@ class Post {
 		// If Yoast settings is set to "auto" Yoast will remove meta
 		// from DB entirely, so we don't have to worry about that.
 		if ( $this->yoast_visibility ) {
-			if ( (int) $this->yoast_visibility === 1 ) {
+			if ( 1 === (int) $this->yoast_visibility ) {
 				return false;
 			}
 
-			if ( (int) $this->yoast_visibility === 2 ) {
+			if ( 2 === (int) $this->yoast_visibility ) {
 				return true;
 			}
 		}
 
 		// Visibility is "auto", and there are no Yoast settings.
 		// In that case post status is checked.
-		// First of all - password protected posts are not publicly visible
-		// so don't index them.
-		if ( $this->post->post_password ) {
-			return false;
-		}
+		// Password protected posts are indexed too, like in the full indexing: they carry the
+		// `password_protected` field, so the merchant can exclude them from search if they want.
 
 		// Default post_status of attachments is "inherit"
 		// so we need to check it separately.
-		if ( $this->post->post_status === 'publish' || ( $this->post->post_type === 'attachment' && $this->post->post_status === 'inherit' ) ) {
+		if ( 'publish' === $this->post->post_status || ( 'attachment' === $this->post->post_type && 'inherit' === $this->post->post_status ) ) {
 			return true;
 		}
 
@@ -232,7 +245,7 @@ class Post {
 	}
 
 	/**
-	 * Generate (from post data and post meta) array that Doofinder API accepts.
+	 * Generate (from post data and post meta) array that DooFinder API accepts.
 	 *
 	 * @return array
 	 */
@@ -241,22 +254,22 @@ class Post {
 		// All other data will be added if present.
 		$data = array(
 			'id'        => (string) $this->post->ID,
-			'title'     => $this->sanitize_html_entities($this->post->post_title),
+			'title'     => $this->sanitize_html_entities( $this->post->post_title ),
 			'link'      => get_the_permalink( $this->post ),
-			'post_date' => $this->get_post_date()
+			'post_date' => $this->get_post_date(),
 		);
 
 		// Post content.
 		$content = $this->get_content();
 		if ( $content ) {
-			$data['content'] = $this->sanitize_html_entities($content);
+			$data['content'] = $this->sanitize_html_entities( $content );
 		}
 
 		// Post description.
 		// Excerpt serves as a description.
 		$description = $this->get_excerpt();
 		if ( $description ) {
-			$data['description'] = $this->sanitize_html_entities($description);
+			$data['description'] = $this->sanitize_html_entities( $description );
 		}
 
 		// Post thumbnail.
@@ -281,12 +294,12 @@ class Post {
 	/**
 	 * Replaces the html entity of a text with their corresponding character
 	 *
-	 * @param {string} text
+	 * @param string $text String to decode.
 	 *
 	 * @return string
 	 */
-	private function sanitize_html_entities($text){
-		return html_entity_decode($text, ENT_QUOTES | ENT_HTML5, 'UTF-8');
+	private function sanitize_html_entities( $text ) {
+		return html_entity_decode( $text, ENT_QUOTES | ENT_HTML5, 'UTF-8' );
 	}
 
 	/**
@@ -296,12 +309,12 @@ class Post {
 	 * @return string[]
 	 */
 	private function get_categories() {
-		$all_categories = get_categories();
-		$post_categories = wp_get_post_categories($this->post->ID, array('fields' => 'all'));
+		$all_categories  = get_categories();
+		$post_categories = wp_get_post_categories( $this->post->ID, array( 'fields' => 'all' ) );
 
-		if(taxonomy_exists("portfolio_category")){
-			$all_categories = array_merge($all_categories, get_terms('portfolio_category'));
-			$post_categories = array_merge($post_categories, wp_get_object_terms($this->post->ID, 'portfolio_category', array('fields' => 'all')));
+		if ( taxonomy_exists( 'portfolio_category' ) ) {
+			$all_categories  = array_merge( $all_categories, get_terms( 'portfolio_category' ) );
+			$post_categories = array_merge( $post_categories, wp_get_object_terms( $this->post->ID, 'portfolio_category', array( 'fields' => 'all' ) ) );
 		}
 
 		$formatted_categories = array();
@@ -310,7 +323,11 @@ class Post {
 		// array indexed by Term ID for easier lookup.
 		$categories = array();
 
-		/** @var \WP_Term $term */
+		/**
+		 * A WordPress Term object.
+		 *
+		 * @var \WP_Term $term
+		 */
 		foreach ( $all_categories as $term ) {
 			$categories[ $term->term_id ] = $term;
 		}
@@ -318,10 +335,12 @@ class Post {
 		foreach ( $post_categories as $category ) {
 			$formatted_categories[] = join(
 				' > ',
-				array_reverse( $this->get_category_full_path(
-					$categories,
-					$category
-				) )
+				array_reverse(
+					$this->get_category_full_path(
+						$categories,
+						$category
+					)
+				)
 			);
 		}
 
@@ -332,8 +351,8 @@ class Post {
 	 * From a given category this function recursively follows the parents,
 	 * and generates array representing chain of parents of categories.
 	 *
-	 * @param \WP_Term[] $categories
-	 * @param \WP_Term $category
+	 * @param \WP_Term[] $categories Category objects array.
+	 * @param \WP_Term   $category Category object.
 	 *
 	 * @return string[]
 	 */
@@ -380,7 +399,7 @@ class Post {
 	 */
 	public function get_meta_fields() {
 		// Fetch meta fields from DB if we don't have them yet.
-		if ( $this->meta === null ) {
+		if ( null === $this->meta ) {
 			$this->fetch_meta();
 		}
 
@@ -390,7 +409,7 @@ class Post {
 				continue;
 			}
 
-			$meta[ 'meta_' . $post_meta->meta_key ] = strip_tags( $post_meta->meta_value );
+			$meta[ 'meta_' . $post_meta->meta_key ] = wp_strip_all_tags( $post_meta->meta_value );
 		}
 
 		return $meta;
@@ -403,7 +422,7 @@ class Post {
 	 * @return string
 	 */
 	public function get_post_date() {
-		return date( 'Y-m-d\TH:i:s\Z', strtotime( $this->post->post_date ) );
+		return get_the_date( 'Y-m-d\TH:i:s\Z', $this->post->ID );
 	}
 
 	/**
@@ -415,9 +434,16 @@ class Post {
 	 * @return string
 	 */
 	public function get_content() {
+		/**
+		 * Filters the post content (e.g. interprets shortcodes).
+		 *
+		 * @since 1.0.0
+		 *
+		 * @param string $print Post content filtered.
+		 */
 		$content = apply_filters( 'the_content', $this->post->post_content );
 		$content = str_replace( ']]>', ']]&gt;', $content );
-		$content = strip_tags( $content );
+		$content = wp_strip_all_tags( $content );
 		$content = trim( str_replace( array( "\n", "\r" ), ' ', $content ) );
 
 		return $content;
@@ -435,7 +461,7 @@ class Post {
 	public function get_excerpt() {
 		if ( ! $this->post->post_excerpt ) {
 			// Return trimmed version of content if
-			// excerpt field is empty
+			// excerpt field is empty.
 			return wp_trim_words( $this->get_content(), 55, '' );
 		}
 
@@ -509,7 +535,7 @@ class Post {
 	private function fetch_meta() {
 		global $wpdb;
 
-		if ( $this->meta !== null ) {
+		if ( null !== $this->meta ) {
 			return;
 		}
 
@@ -523,16 +549,17 @@ class Post {
 		$query            = "
 			SELECT post_id, meta_key, meta_value
 			FROM $wpdb->postmeta
-			WHERE $wpdb->postmeta.post_id = $post_id
+			WHERE $wpdb->postmeta.post_id = " . esc_sql( $post_id ) . "
 			AND (
               $wpdb->postmeta.meta_key NOT LIKE '\_%' OR
-              $wpdb->postmeta.meta_key = '$visibility_meta' OR
-              $wpdb->postmeta.meta_key = '$yoast_visibility'
+              $wpdb->postmeta.meta_key = '" . esc_sql( $visibility_meta ) . "' OR
+              $wpdb->postmeta.meta_key = '" . esc_sql( $yoast_visibility ) . "'
             )
 			ORDER BY $wpdb->postmeta.post_id
 		 ";
 
-		$this->meta = $wpdb->get_results( $query, OBJECT );
+		// WordPress.DB.PreparedSQL can be ignored because we are sanitizing every sensitive data with `esc_sql()` function instead.
+		$this->meta = $wpdb->get_results( $query, OBJECT ); // phpcs:ignore WordPress.DB.PreparedSQL
 		$this->process_meta();
 	}
 }
